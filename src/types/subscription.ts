@@ -47,9 +47,43 @@ export interface SubscriptionInvoice {
   status: string
 }
 
+export interface BillingPayment {
+  payment_id: number
+  amount: number
+  method: string | null
+  reference: string | null
+  date: string | null
+}
+
+export interface BillingPeriod extends SubscriptionInvoice {
+  issue_date: string | null
+  due_date: string | null
+  paid: number
+  overdue: boolean
+  auto_paid_from_balance: boolean
+  payments: BillingPayment[]
+}
+
+export interface NextPeriod {
+  issue_on: string
+  period_start: string
+  period_end: string
+  amount: number
+}
+
+export interface BillingTotals {
+  periods: number
+  billed: number
+  paid: number
+  outstanding: number
+  overdue_periods: number
+}
+
 export interface SubscriptionDetail extends Subscription {
   events: SubscriptionEvent[]
-  invoices: SubscriptionInvoice[]
+  invoices: BillingPeriod[]
+  next_period?: NextPeriod | null
+  totals?: BillingTotals
 }
 
 export interface SubscriptionCreateInput {

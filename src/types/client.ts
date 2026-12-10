@@ -44,6 +44,7 @@ export interface Client {
   created_at?: string
   balance?: number
   reward_points?: number | null
+  marketing_opt_out?: boolean
 }
 
 export interface Vehicle {

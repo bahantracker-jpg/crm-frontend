@@ -88,33 +88,16 @@
       </section>
 
       <div class="sub-bottom">
-        <section>
-          <h3 class="sub-h">Invoices</h3>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Invoice</th>
-                  <th>Period</th>
-                  <th>Status</th>
-                  <th class="align-right">Total</th>
-                  <th class="align-right">Due</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="inv in sub.invoices" :key="inv.id">
-                  <td><RouterLink class="doc-link" :to="`/invoices/${inv.id}`">{{ inv.invoice_number }}</RouterLink></td>
-                  <td>{{ inv.period_start ?? '—' }} → {{ inv.period_end ?? '—' }}</td>
-                  <td><StatusBadge :status="inv.status" /></td>
-                  <td class="align-right"><MoneyText :value="inv.invoice_total" /></td>
-                  <td class="align-right"><MoneyText :value="inv.amount_due" /></td>
-                </tr>
-                <tr v-if="!sub.invoices.length"><td colspan="5" class="table-empty">No invoices issued yet.</td></tr>
-              </tbody>
-            </table>
-          </div>
+        <div>
+          <SubscriptionBillingTree
+            :title="`${sub.client?.name ?? 'Client'} · ${sub.product?.name ?? 'Product'}`"
+            :subtitle="`${cycleLabel(sub)}${sub.device ? ' · ' + sub.device.imei : ''}`"
+            :periods="sub.invoices"
+            :next="sub.next_period ?? null"
+            :totals="sub.totals ?? { periods: 0, billed: 0, paid: 0, outstanding: 0, overdue_periods: 0 }"
+          />
           <RouterLink v-if="sub.invoices.length" class="link small" :to="`/invoices?subscription_id=${sub.id}`">All invoices for this subscription →</RouterLink>
-        </section>
+        </div>
 
         <section class="card">
           <h3 class="sub-h">History</h3>
@@ -272,6 +255,7 @@ import api, { unwrapData } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import MoneyText from '@/components/MoneyText.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import SubscriptionBillingTree from '@/components/SubscriptionBillingTree.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { usePermissions } from '@/composables/usePermissions'
 import { formatMoney } from '@/composables/useMoney'

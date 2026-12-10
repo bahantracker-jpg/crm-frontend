@@ -63,3 +63,8 @@ export const YES_NO: FilterOption[] = [
   { value: '1', label: 'Yes' },
   { value: '0', label: 'No' },
 ]
+export const CAMPAIGN_STATUSES = opts(['draft', 'scheduled', 'sending', 'sent', 'cancelled'])
+export const CAMPAIGN_CHANNELS: FilterOption[] = [
+  { value: 'sms', label: 'SMS' },
+  { value: 'email', label: 'E-mail' },
+]

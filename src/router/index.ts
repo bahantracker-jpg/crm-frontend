@@ -186,8 +186,26 @@ const router = createRouter({
         {
           path: 'campaigns',
           name: 'campaigns',
-          component: () => import('@/views/modules/ModuleView.vue'),
-          meta: { permission: 'campaign.campaigns', module: 'campaigns', title: 'Campaigns', subtitle: 'SMS and email audiences' },
+          component: () => import('@/views/campaigns/CampaignListView.vue'),
+          meta: { permission: 'campaign.campaigns' },
+        },
+        {
+          path: 'campaigns/new',
+          name: 'campaign-create',
+          component: () => import('@/views/campaigns/CampaignFormView.vue'),
+          meta: { permission: 'campaign.campaigns' },
+        },
+        {
+          path: 'campaigns/:id',
+          name: 'campaign-detail',
+          component: () => import('@/views/campaigns/CampaignDetailView.vue'),
+          meta: { permission: 'campaign.campaigns' },
+        },
+        {
+          path: 'campaigns/:id/edit',
+          name: 'campaign-edit',
+          component: () => import('@/views/campaigns/CampaignFormView.vue'),
+          meta: { permission: 'campaign.campaigns' },
         },
         {
           path: 'rewards',

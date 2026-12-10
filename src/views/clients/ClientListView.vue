@@ -115,6 +115,7 @@
               <textarea v-model="form.office_address" rows="2" />
             </div>
           </template>
+          <label class="form-field opt-out-check" style="flex-direction: row; align-items: center; gap: 0.5rem"><input v-model="form.marketing_opt_out" type="checkbox" /> Do not send marketing campaigns</label>
           <div class="confirm-actions">
             <button type="button" class="btn btn-secondary" @click="modal = false">Cancel</button>
             <button type="submit" class="btn btn-primary">Save</button>
@@ -164,6 +165,7 @@ const form = reactive({
   contact_person_designation: '',
   office_address: '',
   grace_days: 7,
+  marketing_opt_out: false,
 })
 
 const q = useListQuery<ClientRow>('/clients', {
