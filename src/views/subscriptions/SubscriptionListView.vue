@@ -114,13 +114,15 @@
               </select>
             </div>
             <div class="form-field">
-              <label>Device (optional)</label>
-              <select v-model="form.device_id" :disabled="!form.client_id">
-                <option value="">No device</option>
-                <option v-for="d in devices" :key="d.id" :value="d.id">{{ d.imei }}{{ d.model ? ` · ${d.model}` : '' }}</option>
-              </select>
-              <small v-if="form.client_id && !devicesLoading && !devices.length" class="help">This client has no devices.</small>
+              <label>Device IMEI <span class="req">*</span></label>
+              <DevicePicker v-model="form.device_id" :client-id="form.client_id" :disabled="!form.client_id" @select="onDevicePicked" />
+              <small class="help">Search and select the tracker this subscription is for. It must be assigned to the client.</small>
             </div>
+          </div>
+
+          <div class="form-field">
+            <label>Phone number (optional)</label>
+            <input v-model="form.phone_number" type="tel" maxlength="32" placeholder="SIM / contact number, e.g. 01711000000" @input="phoneTouched = true" />
           </div>
 
           <div class="form-grid">
@@ -223,6 +225,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { BILLING_INTERVALS, BILL_TIMINGS } from '@/constants/options'
 import type { Product } from '@/types/product'
 import type { Device } from '@/types/device'
+import DevicePicker, { type PickerDevice } from '@/components/DevicePicker.vue'
 import {
   cycleLabel,
   type IssueNowResult,
@@ -440,14 +443,13 @@ async function runDue() {
 const modal = ref(false)
 const saving = ref(false)
 const error = ref('')
-const devices = ref<Device[]>([])
-const devicesLoading = ref(false)
 const clientMode = ref<string>('')
 
 const blankForm = () => ({
   client_id: '' as number | '',
   product_id: '' as number | '',
   device_id: '' as number | '',
+  phone_number: '',
   quantity: 1 as number,
   unit_price: '' as string | number,
   interval_months: 1,
@@ -473,27 +475,29 @@ watch(
   () => form.client_id,
   async (id) => {
     form.device_id = ''
-    devices.value = []
     clientMode.value = ''
     if (!id) return
-    devicesLoading.value = true
-    const [dev, cli] = await Promise.allSettled([
-      api.get<ListBody<Device>>('/devices', { params: { client_id: id, per_page: 100 } }),
+    const [cli] = await Promise.allSettled([
       unwrapData<{ billing_mode?: string | null }>(api.get(`/clients/${id}`)),
     ])
     if (form.client_id !== id) return
-    if (dev.status === 'fulfilled') devices.value = listOf(dev.value.data).rows
     if (cli.status === 'fulfilled') {
       const mode = cli.value.billing_mode ?? 'prepaid'
       clientMode.value = mode === 'postpaid' ? 'Postpaid — default timing: arrears' : 'Prepaid — default timing: advance, always auto-settles'
       form.auto_bill = mode !== 'postpaid'
     }
-    devicesLoading.value = false
   },
 )
 
+const phoneTouched = ref(false)
+/** Prefill the optional phone number from the device's SIM until the user types their own. */
+function onDevicePicked(d: PickerDevice | null) {
+  if (!phoneTouched.value) form.phone_number = d?.sim_card?.msisdn ?? ''
+}
+
 function openCreate(clientId?: number | null) {
   Object.assign(form, blankForm())
+  phoneTouched.value = false
   if (clientId) form.client_id = clientId
   error.value = ''
   modal.value = true
@@ -501,12 +505,17 @@ function openCreate(clientId?: number | null) {
 
 async function create() {
   if (form.client_id === '' || form.product_id === '') return
+  if (form.device_id === '') {
+    error.value = 'Select the device (IMEI) for this subscription.'
+    return
+  }
   saving.value = true
   error.value = ''
   const payload: SubscriptionCreateInput = {
     client_id: form.client_id,
     product_id: form.product_id,
-    device_id: form.device_id === '' ? null : form.device_id,
+    device_id: form.device_id,
+    phone_number: form.phone_number.trim() || null,
     quantity: Number(form.quantity) || 1,
     unit_price: form.unit_price === '' || form.unit_price === null ? null : Number(form.unit_price),
     interval_months: Number(form.interval_months),
@@ -536,6 +545,9 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.req {
+  color: var(--color-danger);
+}
 .sub-kpis {
   margin-bottom: 1.1rem;
 }

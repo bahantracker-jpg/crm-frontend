@@ -10,6 +10,7 @@ export interface Subscription {
   product: { id: number; name: string; unit_price: number } | null
   device_id: number | null
   device: { id: number; imei: string } | null
+  phone_number?: string | null
   quantity: number
   /** Override price; null = use the product's price. */
   unit_price: number | null
@@ -89,7 +90,8 @@ export interface SubscriptionDetail extends Subscription {
 export interface SubscriptionCreateInput {
   client_id: number
   product_id: number
-  device_id?: number | null
+  device_id: number
+  phone_number?: string | null
   quantity?: number
   unit_price?: number | null
   interval_months: number
@@ -101,7 +103,8 @@ export interface SubscriptionCreateInput {
 }
 
 export interface SubscriptionUpdateInput {
-  device_id?: number | null
+  device_id?: number
+  phone_number?: string | null
   quantity?: number
   unit_price?: number | null
   interval_months?: number

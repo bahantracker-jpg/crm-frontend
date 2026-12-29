@@ -68,6 +68,7 @@
               <span v-else>—</span>
             </p>
           </div>
+          <div class="form-field"><label>Phone number</label><p class="mono">{{ sub.phone_number ?? '—' }}</p></div>
           <div class="form-field"><label>Quantity</label><p>{{ Number(sub.quantity) }}</p></div>
           <div class="form-field">
             <label>Unit price (per month)</label>
@@ -174,10 +175,12 @@
           <div class="form-grid">
             <div class="form-field">
               <label>Device</label>
-              <select v-model="edit.device_id">
-                <option value="">No device</option>
-                <option v-for="d in devices" :key="d.id" :value="d.id">{{ d.imei }}{{ d.model ? ` · ${d.model}` : '' }}</option>
-              </select>
+              <DevicePicker v-model="edit.device_id" :client-id="sub.client_id" :initial="sub.device" />
+              <small class="help">IMEI is required. Search to switch to another device of this client.</small>
+            </div>
+            <div class="form-field">
+              <label>Phone number (optional)</label>
+              <input v-model="edit.phone_number" type="tel" maxlength="32" />
             </div>
             <div class="form-field">
               <label>Quantity</label>
@@ -261,7 +264,7 @@ import { usePermissions } from '@/composables/usePermissions'
 import { formatMoney } from '@/composables/useMoney'
 import { useToastStore } from '@/stores/toast'
 import { BILLING_INTERVALS, BILL_TIMINGS } from '@/constants/options'
-import type { Device } from '@/types/device'
+import DevicePicker from '@/components/DevicePicker.vue'
 import { cycleLabel, type BillTiming, type IssueNowResult, type SubscriptionDetail, type SubscriptionUpdateInput } from '@/types/subscription'
 
 const route = useRoute()
@@ -361,9 +364,9 @@ async function billNow() {
 // Edit
 const editOpen = ref(false)
 const editError = ref('')
-const devices = ref<Device[]>([])
 const edit = reactive({
   device_id: '' as number | '',
+  phone_number: '',
   quantity: 1,
   unit_price: '' as string | number,
   interval_months: 1,
@@ -389,6 +392,7 @@ async function openEdit() {
   if (!s) return
   Object.assign(edit, {
     device_id: s.device_id ?? '',
+    phone_number: s.phone_number ?? '',
     quantity: Number(s.quantity),
     unit_price: s.unit_price ?? '',
     interval_months: s.interval_months,
@@ -400,23 +404,18 @@ async function openEdit() {
   })
   editError.value = ''
   editOpen.value = true
-  try {
-    const res = await api.get<{ data: Device[] | { data?: Device[] } }>('/devices', { params: { client_id: s.client_id, per_page: 100 } })
-    const d = res.data.data
-    const list = Array.isArray(d) ? d : (d.data ?? [])
-    // Keep the current device selectable even if the list doesn't include it.
-    if (s.device && !list.some((x) => x.id === s.device!.id)) list.unshift({ id: s.device.id, imei: s.device.imei } as Device)
-    devices.value = list
-  } catch {
-    devices.value = s.device ? [{ id: s.device.id, imei: s.device.imei } as Device] : []
-  }
 }
 
 async function saveEdit() {
+  if (edit.device_id === '') {
+    editError.value = 'Select the device (IMEI) for this subscription.'
+    return
+  }
   busy.value = true
   editError.value = ''
   const payload: SubscriptionUpdateInput = {
-    device_id: edit.device_id === '' ? null : edit.device_id,
+    device_id: edit.device_id,
+    phone_number: edit.phone_number.trim() || null,
     quantity: Number(edit.quantity),
     unit_price: edit.unit_price === '' || edit.unit_price === null ? null : Number(edit.unit_price),
     interval_months: Number(edit.interval_months),
