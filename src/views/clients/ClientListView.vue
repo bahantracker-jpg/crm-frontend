@@ -35,87 +35,7 @@
       <div v-if="modal" class="modal-backdrop" @click.self="modal = false">
         <form class="modal-panel modal-panel--wide" @submit.prevent="saveClient">
           <h2>New client</h2>
-          <div class="form-field">
-            <label>Name</label>
-            <input v-model="form.name" required />
-          </div>
-          <div class="form-field">
-            <label>Email</label>
-            <input v-model="form.email" type="email" />
-          </div>
-          <div class="form-field">
-            <label>Phone</label>
-            <input v-model="form.work_phone" />
-          </div>
-          <div class="form-grid">
-            <div class="form-field">
-              <label>Life stage</label>
-              <select v-model="form.life_stage">
-                <option v-for="s in stages" :key="s" :value="s">{{ lifeStageLabel(s) }}</option>
-              </select>
-            </div>
-            <div class="form-field">
-              <label>Category</label>
-              <select v-model="form.category">
-                <option value="personal">Personal</option>
-                <option value="corporate">Corporate</option>
-                <option value="distributor">Distributor</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-field">
-            <label>Billing mode</label>
-            <div class="mode-toggle" role="group" aria-label="Billing mode">
-              <button
-                type="button"
-                class="mode-toggle__btn"
-                :class="{ 'mode-toggle__btn--active': form.billing_mode === 'prepaid' }"
-                @click="form.billing_mode = 'prepaid'"
-              >
-                Prepaid
-              </button>
-              <button
-                type="button"
-                class="mode-toggle__btn"
-                :class="{ 'mode-toggle__btn--active': form.billing_mode === 'postpaid' }"
-                @click="form.billing_mode = 'postpaid'"
-              >
-                Postpaid
-              </button>
-            </div>
-          </div>
-          <template v-if="form.category === 'corporate'">
-            <p class="form-section-label">Corporate details</p>
-            <div class="form-field">
-              <label>Company name</label>
-              <input v-model="form.company_name" />
-            </div>
-            <div class="form-grid">
-              <div class="form-field">
-                <label>BIN</label>
-                <input v-model="form.bin" />
-              </div>
-              <div class="form-field">
-                <label>Grace days</label>
-                <input v-model.number="form.grace_days" type="number" min="0" max="90" />
-              </div>
-            </div>
-            <div class="form-grid">
-              <div class="form-field">
-                <label>Contact person</label>
-                <input v-model="form.contact_person_name" />
-              </div>
-              <div class="form-field">
-                <label>Designation</label>
-                <input v-model="form.contact_person_designation" />
-              </div>
-            </div>
-            <div class="form-field">
-              <label>Office address</label>
-              <textarea v-model="form.office_address" rows="2" />
-            </div>
-          </template>
-          <label class="form-field opt-out-check" style="flex-direction: row; align-items: center; gap: 0.5rem"><input v-model="form.marketing_opt_out" type="checkbox" /> Do not send marketing campaigns</label>
+          <ClientFormFields v-model="form" />
           <div class="confirm-actions">
             <button type="button" class="btn btn-secondary" @click="modal = false">Cancel</button>
             <button type="submit" class="btn btn-primary">Save</button>
@@ -127,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import FilterBar, { type FilterField } from '@/components/FilterBar.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import MoneyText from '@/components/MoneyText.vue'
@@ -140,9 +60,9 @@ import PageHeader from '@/components/PageHeader.vue'
 import DataTable, { type DataTableColumn } from '@/components/DataTable.vue'
 import PipelineChip from '@/components/PipelineChip.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { LIFE_STAGE_LABELS, lifeStageLabel } from '@/composables/useLifeStages'
+import ClientFormFields from '@/components/ClientFormFields.vue'
+import { clientForm, isCompanyCategory } from '@/composables/useClientForm'
 import { downloadCsv } from '@/api/download'
-import type { BillingMode, ClientCategory, ClientLifeStage } from '@/types/client'
 
 type ClientRow = Record<string, unknown> & { id: number; name: string; company_name?: string | null; life_stage: string; billing_mode?: string }
 
@@ -150,23 +70,8 @@ const store = useClientsStore()
 const toast = useToastStore()
 const { canCreate, canAccessModule } = usePermissions()
 const modal = ref(false)
-const stages = Object.keys(LIFE_STAGE_LABELS) as ClientLifeStage[]
 
-const form = reactive({
-  name: '',
-  email: '',
-  work_phone: '',
-  life_stage: 'lead' as ClientLifeStage,
-  category: 'personal' as ClientCategory,
-  billing_mode: 'prepaid' as BillingMode,
-  company_name: '',
-  bin: '',
-  contact_person_name: '',
-  contact_person_designation: '',
-  office_address: '',
-  grace_days: 7,
-  marketing_opt_out: false,
-})
+const form = ref(clientForm())
 
 const q = useListQuery<ClientRow>('/clients', {
   search: '',
@@ -211,6 +116,7 @@ function billingLabel(mode: string) {
 onMounted(() => q.load())
 
 function openCreate() {
+  form.value = clientForm()
   modal.value = true
 }
 
@@ -226,12 +132,15 @@ function exportClients() {
 }
 
 async function saveClient() {
-  const payload = { ...form }
-  if (payload.category !== 'corporate') {
+  const payload = { ...form.value }
+  if (!isCompanyCategory(payload.category)) {
     payload.company_name = ''
     payload.bin = ''
     payload.contact_person_name = ''
     payload.contact_person_designation = ''
+    payload.contact_person_phone = ''
+    payload.contact_person_alt_phone = ''
+    payload.contact_person_email = ''
     payload.office_address = ''
   }
   try {
@@ -266,29 +175,5 @@ async function saveClient() {
 }
 .modal-panel--wide {
   max-width: 540px;
-}
-.form-section-label {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--color-primary);
-  margin: 0.5rem 0;
-}
-.mode-toggle {
-  display: inline-flex;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.mode-toggle__btn {
-  padding: 0.45rem 1.1rem;
-  border: none;
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-.mode-toggle__btn--active {
-  background: var(--color-primary);
-  color: white;
 }
 </style>

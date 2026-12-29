@@ -34,6 +34,9 @@ export interface Client {
   bin?: string | null
   contact_person_name?: string | null
   contact_person_designation?: string | null
+  contact_person_phone?: string | null
+  contact_person_alt_phone?: string | null
+  contact_person_email?: string | null
   grace_days?: number
   life_stage: ClientLifeStage
   life_stage_label?: string

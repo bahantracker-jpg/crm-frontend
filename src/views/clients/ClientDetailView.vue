@@ -18,6 +18,7 @@
           </div>
           <p class="client-contact">
             <span v-if="client.work_phone" class="mono">{{ client.work_phone }}</span>
+            <span v-if="client.alt_phone" class="mono">· {{ client.alt_phone }}</span>
             <span v-if="client.email">· {{ client.email }}</span>
             <span class="client-code">· ID #{{ client.id }}</span>
           </p>
@@ -95,6 +96,9 @@
           <div class="form-field"><label>BIN / VAT</label><p class="mono">{{ client.bin ?? '—' }}</p></div>
           <div class="form-field"><label>Contact person</label><p>{{ client.contact_person_name ?? '—' }}</p></div>
           <div class="form-field"><label>Designation</label><p>{{ client.contact_person_designation ?? '—' }}</p></div>
+          <div class="form-field"><label>Contact phone</label><p class="mono">{{ client.contact_person_phone ?? '—' }}</p></div>
+          <div class="form-field"><label>Contact alt phone</label><p class="mono">{{ client.contact_person_alt_phone ?? '—' }}</p></div>
+          <div class="form-field"><label>Contact email</label><p>{{ client.contact_person_email ?? '—' }}</p></div>
           <div class="form-field ov-wide"><label>Office address</label><p>{{ client.office_address ?? '—' }}</p></div>
         </div>
       </section>
@@ -246,51 +250,7 @@
       <div v-if="editOpen" class="modal-backdrop" @click.self="editOpen = false">
         <form v-if="client" class="modal-panel modal-panel--wide" @submit.prevent="saveEdit">
           <h2>Edit client</h2>
-          <div class="form-field"><label>Name</label><input v-model="editForm.name" required /></div>
-          <div class="form-grid">
-            <div class="form-field">
-              <label>Category</label>
-              <select v-model="editForm.category">
-                <option value="personal">Personal</option>
-                <option value="corporate">Corporate</option>
-                <option value="distributor">Distributor</option>
-              </select>
-            </div>
-            <div class="form-field">
-              <label>Billing mode</label>
-              <div class="mode-toggle" role="group">
-                <button
-                  type="button"
-                  class="mode-toggle__btn"
-                  :class="{ 'mode-toggle__btn--active': editForm.billing_mode === 'prepaid' }"
-                  @click="editForm.billing_mode = 'prepaid'"
-                >
-                  Prepaid
-                </button>
-                <button
-                  type="button"
-                  class="mode-toggle__btn"
-                  :class="{ 'mode-toggle__btn--active': editForm.billing_mode === 'postpaid' }"
-                  @click="editForm.billing_mode = 'postpaid'"
-                >
-                  Postpaid
-                </button>
-              </div>
-            </div>
-          </div>
-          <template v-if="editForm.category === 'corporate'">
-            <div class="form-field"><label>Company name</label><input v-model="editForm.company_name" /></div>
-            <div class="form-grid">
-              <div class="form-field"><label>BIN</label><input v-model="editForm.bin" /></div>
-              <div class="form-field"><label>Grace days</label><input v-model.number="editForm.grace_days" type="number" min="0" max="90" /></div>
-            </div>
-            <div class="form-grid">
-              <div class="form-field"><label>Contact person</label><input v-model="editForm.contact_person_name" /></div>
-              <div class="form-field"><label>Designation</label><input v-model="editForm.contact_person_designation" /></div>
-            </div>
-            <div class="form-field"><label>Office address</label><textarea v-model="editForm.office_address" rows="2" /></div>
-          </template>
-          <label class="form-field opt-out-check" style="flex-direction: row; align-items: center; gap: 0.5rem"><input v-model="editForm.marketing_opt_out" type="checkbox" /> Do not send marketing campaigns</label>
+          <ClientFormFields v-model="editForm" />
           <div class="confirm-actions">
             <button type="button" class="btn btn-secondary" @click="editOpen = false">Cancel</button>
             <button type="submit" class="btn btn-primary">Save</button>
@@ -309,11 +269,13 @@ import { useClientsStore } from '@/stores/clients'
 import { usePermissions } from '@/composables/usePermissions'
 import { useToastStore } from '@/stores/toast'
 import PageHeader from '@/components/PageHeader.vue'
+import ClientFormFields from '@/components/ClientFormFields.vue'
+import { clientForm } from '@/composables/useClientForm'
 import PipelineChip from '@/components/PipelineChip.vue'
 import DataTable, { type DataTableColumn } from '@/components/DataTable.vue'
 import MoneyText from '@/components/MoneyText.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import type { BillingMode, ClientBalance, ClientCategory, Vehicle } from '@/types/client'
+import type { BillingMode, ClientBalance, Vehicle } from '@/types/client'
 import type { Device } from '@/types/device'
 import type { Invoice } from '@/types/invoice'
 import type { Payment } from '@/types/payment'
@@ -347,18 +309,7 @@ const tabs: { id: TabId; label: string }[] = [
   { id: 'balance', label: 'Balance' },
 ]
 
-const editForm = reactive({
-  name: '',
-  category: 'personal' as ClientCategory,
-  billing_mode: 'prepaid' as BillingMode,
-  company_name: '',
-  bin: '',
-  contact_person_name: '',
-  contact_person_designation: '',
-  office_address: '',
-  grace_days: 7,
-  marketing_opt_out: false,
-})
+const editForm = ref(clientForm())
 
 const devices = ref<Device[]>([])
 const vehicles = ref<Vehicle[]>([])
@@ -457,27 +408,18 @@ function paymentStatusLabel(p: Payment) {
 function openEdit() {
   const c = client.value
   if (!c) return
-  editForm.name = c.name
-  editForm.category = c.category
-  editForm.billing_mode = c.billing_mode ?? 'prepaid'
-  editForm.company_name = c.company_name ?? ''
-  editForm.bin = c.bin ?? ''
-  editForm.contact_person_name = c.contact_person_name ?? ''
-  editForm.contact_person_designation = c.contact_person_designation ?? ''
-  editForm.office_address = c.office_address ?? ''
-  editForm.grace_days = c.grace_days ?? 7
-  editForm.marketing_opt_out = !!c.marketing_opt_out
+  editForm.value = clientForm(c)
   editOpen.value = true
 }
 
 async function saveEdit() {
   try {
-    await store.update(clientId.value, { ...editForm })
+    await store.update(clientId.value, { ...editForm.value })
     toast.push('Client updated', 'success')
     editOpen.value = false
     await store.fetchOne(clientId.value)
-  } catch {
-    toast.push('Save failed', 'error')
+  } catch (e) {
+    toast.push(errMsg(e, 'Save failed'), 'error')
   }
 }
 
@@ -718,23 +660,5 @@ onMounted(async () => {
 }
 .modal-panel--wide {
   max-width: 540px;
-}
-.mode-toggle {
-  display: inline-flex;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.mode-toggle__btn {
-  padding: 0.45rem 1.1rem;
-  border: none;
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-.mode-toggle__btn--active {
-  background: var(--color-primary);
-  color: white;
 }
 </style>
