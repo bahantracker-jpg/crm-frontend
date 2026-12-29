@@ -10,6 +10,8 @@
 
     <DataTable :columns="columns" :rows="rows" :loading="q.loading.value">
       <template #cell-unit_price="{ value }"><MoneyText :value="value as number" /></template>
+      <template #cell-type="{ value }">{{ typeLabel(String(value)) }}</template>
+      <template #cell-is_recurring="{ value }"><span class="tag" :class="{ 'tag--service': value }">{{ value ? 'Recurring' : 'One-time' }}</span></template>
       <template #cell-is_active="{ value }"><StatusBadge :status="value ? 'active' : 'inactive'" /></template>
       <template #actions="{ row }">
         <button v-if="canEdit('sales.products')" type="button" class="btn btn-secondary btn-sm" @click="openModal(row as ProductRow)">Edit</button>
@@ -32,10 +34,20 @@
           <h2>{{ editingId ? 'Edit product' : 'New product' }}</h2>
           <div class="form-field"><label>Name</label><input v-model="form.name" required /></div>
           <div class="form-field"><label>SKU</label><input v-model="form.sku" /></div>
+          <div class="form-field">
+            <label for="prod-type">Type</label>
+            <select id="prod-type" v-model="form.type">
+              <option v-for="t in TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
+            </select>
+            <small class="form-hint">
+              {{ form.type === 'subscription' ? 'Recurring: billed every cycle through a client subscription.' : 'One-time: billed once on an invoice. Only Subscription products can be recurring.' }}
+            </small>
+          </div>
           <div class="form-grid">
             <div class="form-field"><label>Unit price</label><input v-model.number="form.unit_price" type="number" step="0.01" min="0" required /></div>
             <div class="form-field"><label>VAT %</label><input v-model.number="form.vat_rate" type="number" step="0.01" min="0" /></div>
           </div>
+          <label class="form-field"><input v-model="form.activates_device" type="checkbox" /> Activates the device when paid</label>
           <label class="form-field"><input v-model="form.is_active" type="checkbox" /> Active</label>
           <div class="confirm-actions">
             <button type="button" class="btn btn-secondary" @click="closeModal">Cancel</button>
@@ -85,19 +97,32 @@ const form = reactive({
   sku: '',
   unit_price: 0,
   vat_rate: 0,
+  type: 'service',
+  activates_device: false,
   is_active: true,
 })
 
-const q = useListQuery<ProductRow>('/products', { search: '', is_active: '', is_recurring: '' })
+const TYPES = [
+  { value: 'device', label: 'Device (one-time sale)' },
+  { value: 'subscription', label: 'Subscription (recurring)' },
+  { value: 'service', label: 'Service (one-time)' },
+  { value: 'other', label: 'Other (one-time)' },
+]
+const typeLabel = (t: string) => TYPES.find((x) => x.value === t)?.label.split(' (')[0] ?? t
+
+const q = useListQuery<ProductRow>('/products', { search: '', type: '', is_active: '', is_recurring: '' })
 const filterFields: FilterField[] = [
   { key: 'search', type: 'search', placeholder: 'Name, SKU, description…' },
   { key: 'is_active', type: 'select', label: 'Active', options: YES_NO },
+  { key: 'type', type: 'select', label: 'Type', options: TYPES },
   { key: 'is_recurring', type: 'select', label: 'Recurring', options: YES_NO },
 ]
 
 const columns: DataTableColumn[] = [
   { key: 'name', label: 'Name' },
   { key: 'sku', label: 'SKU' },
+  { key: 'type', label: 'Type' },
+  { key: 'is_recurring', label: 'Billing' },
   { key: 'unit_price', label: 'Price', align: 'right' },
   { key: 'vat_rate', label: 'VAT %', align: 'right' },
   { key: 'is_active', label: 'Status' },
@@ -113,6 +138,8 @@ function openModal(row?: ProductRow) {
   form.sku = String(row?.sku ?? '')
   form.unit_price = Number(row?.unit_price ?? 0)
   form.vat_rate = Number(row?.vat_rate ?? 0)
+  form.type = String(row?.type ?? 'service')
+  form.activates_device = Boolean(row?.activates_device ?? false)
   form.is_active = Boolean(row?.is_active ?? true)
   modal.value = true
 }
@@ -151,3 +178,9 @@ async function doDelete() {
   }
 }
 </script>
+
+<style scoped>
+.tag { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; background: var(--color-surface-2, #f1f1f1); }
+.tag--service { background: #fde8e6; color: var(--brand, #e1251b); }
+.form-hint { display: block; margin-top: 0.25rem; color: var(--color-text-muted); }
+</style>

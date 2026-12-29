@@ -28,6 +28,7 @@
           </div>
           <div class="omni__acts">
             <button type="button" class="btn btn-secondary btn-sm" :aria-label="`Sell ${d.imei}`" @click="pick('sell', d)">Sell</button>
+            <button type="button" class="btn btn-secondary btn-sm" :aria-label="`Monthly subscription only for ${d.imei}`" @click="pick('service', d)">Subscription only</button>
             <button type="button" class="btn btn-secondary btn-sm omni__strong" :aria-label="`Sell ${d.imei} with a monthly subscription`" @click="pick('sellAndSubscribe', d)">Sell + subscription</button>
           </div>
         </div>
