@@ -16,7 +16,7 @@
         </button>
         <button type="button" class="btn btn-secondary" @click="printInvoice">Print</button>
         <RouterLink
-          v-if="canEdit('sales.invoices') && invoice && invoice.status === 'draft'"
+          v-if="canEdit('sales.invoices') && invoice && isEditable"
           class="btn btn-secondary"
           :to="`/invoices/${invoice.id}/edit`"
           >Edit</RouterLink
@@ -38,6 +38,15 @@
           @click="voidInvoice"
         >
           Void
+        </button>
+        <button
+          v-if="canDestroy('sales.invoices') && invoice && isDeletable"
+          type="button"
+          class="btn btn-danger"
+          :disabled="busy"
+          @click="deleteInvoice"
+        >
+          Delete
         </button>
         <RouterLink class="btn btn-secondary" to="/invoices">Back</RouterLink>
       </template>
@@ -170,7 +179,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import api from '@/api/client'
 import { downloadFile } from '@/api/download'
 import { useInvoicesStore } from '@/stores/invoices'
@@ -185,9 +194,10 @@ import type { Device } from '@/types/device'
 import type { InvoiceLineComputed } from '@/types/invoice'
 
 const route = useRoute()
+const router = useRouter()
 const store = useInvoicesStore()
 const toast = useToastStore()
-const { canEdit } = usePermissions()
+const { canEdit, canDestroy } = usePermissions()
 
 const loading = ref(true)
 const busy = ref(false)
@@ -211,6 +221,11 @@ const paidAmount = computed(() =>
   invoice.value ? Math.max(0, invoice.value.invoice_total - invoice.value.amount_due) : 0,
 )
 
+/** Paid and void invoices are locked; everything else can still be corrected. */
+const isEditable = computed(() => !!invoice.value && !['paid', 'void'].includes(invoice.value.status))
+/** Only invoices with no payment applied can be deleted (otherwise void them). */
+const isDeletable = computed(() => !!invoice.value && invoice.value.status !== 'paid' && paidAmount.value <= 0)
+
 async function load() {
   loading.value = true
   try {
@@ -228,6 +243,22 @@ async function sendInvoice() {
     await load()
   } catch {
     toast.push('Could not send invoice', 'error')
+  } finally {
+    busy.value = false
+  }
+}
+
+async function deleteInvoice() {
+  if (!invoice.value) return
+  if (!confirm(`Delete invoice ${invoice.value.invoice_number ?? '#' + invoice.value.id}? This cannot be undone.`)) return
+  busy.value = true
+  try {
+    await store.destroy(invoiceId.value)
+    toast.push('Invoice deleted', 'success')
+    await router.replace('/invoices')
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { message?: string } } }
+    toast.push(err.response?.data?.message ?? 'Could not delete invoice', 'error')
   } finally {
     busy.value = false
   }

@@ -37,13 +37,13 @@
         <RouterLink class="btn btn-secondary btn-sm" :to="`/invoices/${(row as InvoiceRow).id}`">View</RouterLink>
         <button type="button" class="btn btn-secondary btn-sm" @click="pdf(row as InvoiceRow)">PDF</button>
         <RouterLink
-          v-if="(row as InvoiceRow).status === 'draft'"
+          v-if="canEdit('sales.invoices') && !['paid', 'void'].includes(String((row as InvoiceRow).status))"
           class="btn btn-secondary btn-sm"
           :to="`/invoices/${(row as InvoiceRow).id}/edit`"
           >Edit</RouterLink
         >
         <button
-          v-if="(row as InvoiceRow).status === 'draft' && canDestroy('sales.invoices')"
+          v-if="canDestroy('sales.invoices') && isDeletable(row as InvoiceRow)"
           type="button"
           class="btn btn-ghost btn-sm btn-danger"
           @click="remove(row as InvoiceRow)"
@@ -101,8 +101,13 @@ async function pdf(row: InvoiceRow) {
   }
 }
 
+/** No payment applied yet (paid invoices must be voided instead). */
+function isDeletable(row: InvoiceRow) {
+  return row.status !== 'paid' && Number(row.amount_due) >= Number(row.invoice_total)
+}
+
 async function remove(row: InvoiceRow) {
-  if (!confirm(`Delete draft invoice ${row.invoice_number ?? '#' + row.id}?`)) return
+  if (!confirm(`Delete invoice ${row.invoice_number ?? '#' + row.id}?`)) return
   try {
     await store.destroy(row.id)
     await q.load()

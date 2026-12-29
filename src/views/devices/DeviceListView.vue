@@ -83,6 +83,7 @@
         <form class="modal-panel" @submit.prevent="saveAssign">
           <h2>Assign device</h2>
           <p class="muted">{{ assignTarget?.imei }} — {{ assignTarget?.model ?? 'device' }}</p>
+          <p v-if="!assignTarget?.sim_card" class="muted">No SIM yet — you can still assign this device and attach a SIM later.</p>
           <div class="form-field">
             <label>Client</label>
             <select v-model="assignForm.clientId" required>
@@ -91,8 +92,13 @@
             </select>
           </div>
           <div class="form-field">
-            <label>Vehicle ID (optional)</label>
-            <input v-model.number="assignForm.vehicleId" type="number" min="1" />
+            <label>Vehicle (optional)</label>
+            <select v-model="assignForm.vehicleId" :disabled="!assignForm.clientId">
+              <option :value="null">No vehicle</option>
+              <option v-for="v in vehicleOptions" :key="v.id" :value="v.id">
+                {{ v.plate_number ?? v.registration_no }}{{ v.make || v.model ? ` — ${[v.make, v.model].filter(Boolean).join(' ')}` : '' }}
+              </option>
+            </select>
           </div>
           <div class="confirm-actions">
             <button type="button" class="btn btn-secondary" @click="assignModal = false">Cancel</button>
@@ -105,7 +111,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import FilterBar, { type FilterField } from '@/components/FilterBar.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import { useListQuery } from '@/composables/useListQuery'
@@ -121,6 +127,7 @@ import type { Device } from '@/types/device'
 import { downloadCsv } from '@/api/download'
 import api, { unwrapData } from '@/api/client'
 import type { Paginated } from '@/types/api'
+import type { Vehicle } from '@/types/client'
 
 type DeviceRow = Device & { sim_card?: { id: number; msisdn: string } | null; is_demo?: boolean; ownership?: string } & Record<string, unknown>
 type ClientLite = { id: number; name: string }
@@ -143,6 +150,23 @@ const assignForm = reactive<{ clientId: number | null; vehicleId: number | null 
   clientId: null,
   vehicleId: null,
 })
+
+const vehicleOptions = ref<Vehicle[]>([])
+watch(
+  () => assignForm.clientId,
+  async (id) => {
+    vehicleOptions.value = []
+    if (!id) return
+    try {
+      const data = await unwrapData<Vehicle[] | Paginated<Vehicle>>(api.get('/vehicles', { params: { client_id: id, per_page: 100 } }))
+      if (assignForm.clientId !== id) return
+      vehicleOptions.value = Array.isArray(data) ? data : (data.data ?? [])
+      if (assignForm.vehicleId && !vehicleOptions.value.some((v) => v.id === assignForm.vehicleId)) assignForm.vehicleId = null
+    } catch {
+      /* optional field — the device can still be assigned without a vehicle */
+    }
+  },
+)
 
 const clientOptions = useClientOptions()
 const q = useListQuery<Device>('/devices', { search: '', status: '', client_id: '', assigned: '', expiry: '', sim: '', is_demo: '', ownership: '' }, { perPage: 30 })

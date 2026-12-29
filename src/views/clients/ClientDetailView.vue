@@ -46,6 +46,8 @@
     <div v-if="client" class="client-quick">
       <RouterLink v-if="canCreate('sales.invoices')" class="btn btn-primary btn-sm" to="/invoices/create">New invoice</RouterLink>
       <RouterLink v-if="canCreate('sales.payments')" class="btn btn-secondary btn-sm" to="/payments/create">Record payment</RouterLink>
+      <button v-if="canCreate('crm.vehicles')" type="button" class="btn btn-secondary btn-sm" @click="openVehicle">Add vehicle</button>
+      <button v-if="canCreate('crm.tasks')" type="button" class="btn btn-secondary btn-sm" @click="openTask">Add task</button>
     </div>
 
     <nav class="tabs">
@@ -106,7 +108,33 @@
     </section>
 
     <section v-else-if="tab === 'vehicles'" class="card">
-      <DataTable :columns="vehicleCols" :rows="vehicleRows" :loading="tabLoading" />
+      <div class="sub-tab-head">
+        <p class="sub-tab-help">Vehicles owned by this client. Pick one when assigning a device.</p>
+        <button v-if="canCreate('crm.vehicles')" type="button" class="btn btn-primary btn-sm" @click="openVehicle">Add vehicle</button>
+      </div>
+      <DataTable :columns="vehicleCols" :rows="vehicleRows" :loading="tabLoading" empty-text="No vehicles yet for this client." />
+    </section>
+
+    <section v-else-if="tab === 'tasks'" class="card">
+      <div class="sub-tab-head">
+        <p class="sub-tab-help">Follow-ups, calls, visits and installations for this client.</p>
+        <button v-if="canCreate('crm.tasks')" type="button" class="btn btn-primary btn-sm" @click="openTask">Add task</button>
+      </div>
+      <DataTable :columns="taskCols" :rows="taskRows" :loading="tabLoading" empty-text="No tasks for this client.">
+        <template #cell-type="{ value }">{{ taskTypeLabel(String(value)) }}</template>
+        <template #cell-due_at="{ value }">{{ value ? String(value).slice(0, 16).replace('T', ' ') : '—' }}</template>
+        <template #cell-status="{ value }"><StatusBadge :status="String(value)" /></template>
+        <template #actions="{ row }">
+          <button
+            v-if="canEdit('crm.tasks') && (row as Row).status !== 'done'"
+            type="button"
+            class="btn btn-secondary btn-sm"
+            @click="completeTask((row as Row).id)"
+          >
+            Done
+          </button>
+        </template>
+      </DataTable>
     </section>
 
     <section v-else-if="tab === 'invoices'" class="card">
@@ -169,6 +197,50 @@
         <dd><MoneyText :value="balance?.amount_due" /></dd>
       </dl>
     </section>
+
+    <Teleport to="body">
+      <div v-if="vehicleOpen" class="modal-backdrop" @click.self="vehicleOpen = false">
+        <form class="modal-panel" @submit.prevent="saveVehicle">
+          <h2>Add vehicle</h2>
+          <p class="muted">For {{ client?.name }}</p>
+          <div class="form-field"><label>Plate / registration no.</label><input v-model="vehicleForm.plate_number" required maxlength="50" /></div>
+          <div class="form-grid">
+            <div class="form-field"><label>Make</label><input v-model="vehicleForm.make" maxlength="100" placeholder="Toyota" /></div>
+            <div class="form-field"><label>Model</label><input v-model="vehicleForm.model" maxlength="100" placeholder="Axio" /></div>
+            <div class="form-field"><label>Year</label><input v-model.number="vehicleForm.year" type="number" min="1900" max="2100" /></div>
+            <div class="form-field"><label>Color</label><input v-model="vehicleForm.color" maxlength="50" /></div>
+          </div>
+          <div class="confirm-actions">
+            <button type="button" class="btn btn-secondary" @click="vehicleOpen = false">Cancel</button>
+            <button type="submit" class="btn btn-primary" :disabled="saving || !vehicleForm.plate_number.trim()">Save vehicle</button>
+          </div>
+        </form>
+      </div>
+    </Teleport>
+
+    <Teleport to="body">
+      <div v-if="taskOpen" class="modal-backdrop" @click.self="taskOpen = false">
+        <form class="modal-panel" @submit.prevent="saveTask">
+          <h2>Add task</h2>
+          <p class="muted">For {{ client?.name }}</p>
+          <div class="form-field"><label>Title</label><input v-model="taskForm.title" required maxlength="200" placeholder="e.g. Install GPS device" /></div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label>Type</label>
+              <select v-model="taskForm.type">
+                <option v-for="t in TASK_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
+              </select>
+            </div>
+            <div class="form-field"><label>Due</label><input v-model="taskForm.due_at" type="datetime-local" /></div>
+          </div>
+          <div class="form-field"><label>Notes</label><textarea v-model="taskForm.notes" rows="2" /></div>
+          <div class="confirm-actions">
+            <button type="button" class="btn btn-secondary" @click="taskOpen = false">Cancel</button>
+            <button type="submit" class="btn btn-primary" :disabled="saving || !taskForm.title.trim()">Save task</button>
+          </div>
+        </form>
+      </div>
+    </Teleport>
 
     <Teleport to="body">
       <div v-if="editOpen" class="modal-backdrop" @click.self="editOpen = false">
@@ -249,7 +321,7 @@ import type { Ticket } from '@/types/ticket'
 import { cycleLabel, type Subscription } from '@/types/subscription'
 
 type Row = Record<string, unknown> & { id: number }
-type TabId = 'overview' | 'devices' | 'vehicles' | 'invoices' | 'payments' | 'tickets' | 'subscriptions' | 'balance'
+type TabId = 'overview' | 'devices' | 'vehicles' | 'tasks' | 'invoices' | 'payments' | 'tickets' | 'subscriptions' | 'balance'
 
 const route = useRoute()
 const store = useClientsStore()
@@ -267,6 +339,7 @@ const tabs: { id: TabId; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'devices', label: 'Devices' },
   { id: 'vehicles', label: 'Vehicles' },
+  { id: 'tasks', label: 'Tasks' },
   { id: 'invoices', label: 'Invoices' },
   { id: 'payments', label: 'Payments' },
   { id: 'tickets', label: 'Tickets' },
@@ -293,6 +366,20 @@ const invoices = ref<Invoice[]>([])
 const payments = ref<Payment[]>([])
 const tickets = ref<Ticket[]>([])
 const subscriptions = ref<Subscription[]>([])
+const tasks = ref<Row[]>([])
+
+const saving = ref(false)
+const vehicleOpen = ref(false)
+const taskOpen = ref(false)
+const vehicleForm = reactive({ plate_number: '', make: '', model: '', year: null as number | null, color: '' })
+const taskForm = reactive({ title: '', type: 'follow_up', due_at: '', notes: '' })
+const TASK_TYPES = [
+  { value: 'follow_up', label: 'Follow up' },
+  { value: 'call', label: 'Call' },
+  { value: 'installation', label: 'Installation' },
+  { value: 'visit', label: 'Visit' },
+  { value: 'other', label: 'Other' },
+]
 
 const deviceCols: DataTableColumn[] = [
   { key: 'imei', label: 'IMEI' },
@@ -301,10 +388,18 @@ const deviceCols: DataTableColumn[] = [
   { key: 'expires_at', label: 'Expires' },
 ]
 const vehicleCols: DataTableColumn[] = [
-  { key: 'registration_no', label: 'Reg #' },
-  { key: 'imei', label: 'IMEI' },
+  { key: 'plate_number', label: 'Plate / Reg #' },
+  { key: 'make', label: 'Make' },
   { key: 'model', label: 'Model' },
+  { key: 'year', label: 'Year' },
+  { key: 'color', label: 'Color' },
+]
+const taskCols: DataTableColumn[] = [
+  { key: 'title', label: 'Task' },
+  { key: 'type', label: 'Type' },
+  { key: 'due_at', label: 'Due' },
   { key: 'status', label: 'Status' },
+  { key: 'actions', label: '' },
 ]
 const invoiceCols: DataTableColumn[] = [
   { key: 'invoice_number', label: '#' },
@@ -341,6 +436,7 @@ const paymentRows = computed(() =>
     approved_at: p.approved_at ? p.approved_at.slice(0, 10) : '—',
   }) as Row),
 )
+const taskRows = computed(() => tasks.value.map((t) => ({ ...t }) as Row))
 const ticketRows = computed(() => tickets.value.map((v) => ({ ...v }) as Row))
 const subscriptionRows = computed(() => subscriptions.value.map((v) => ({ ...v }) as unknown as Row))
 
@@ -385,6 +481,78 @@ async function saveEdit() {
   }
 }
 
+function taskTypeLabel(v: string) {
+  return TASK_TYPES.find((t) => t.value === v)?.label ?? v
+}
+
+function errMsg(e: unknown, fallback: string) {
+  const err = e as { response?: { data?: { message?: string } } }
+  return err.response?.data?.message ?? fallback
+}
+
+function openVehicle() {
+  Object.assign(vehicleForm, { plate_number: '', make: '', model: '', year: null, color: '' })
+  vehicleOpen.value = true
+}
+
+async function saveVehicle() {
+  saving.value = true
+  try {
+    await api.post('/vehicles', {
+      client_id: clientId.value,
+      plate_number: vehicleForm.plate_number.trim(),
+      make: vehicleForm.make.trim() || null,
+      model: vehicleForm.model.trim() || null,
+      year: vehicleForm.year || null,
+      color: vehicleForm.color.trim() || null,
+    })
+    toast.push('Vehicle added', 'success')
+    vehicleOpen.value = false
+    tab.value = 'vehicles'
+    await loadTab()
+  } catch (e) {
+    toast.push(errMsg(e, 'Could not add vehicle'), 'error')
+  } finally {
+    saving.value = false
+  }
+}
+
+function openTask() {
+  Object.assign(taskForm, { title: '', type: 'follow_up', due_at: '', notes: '' })
+  taskOpen.value = true
+}
+
+async function saveTask() {
+  saving.value = true
+  try {
+    await api.post('/crm/tasks', {
+      client_id: clientId.value,
+      title: taskForm.title.trim(),
+      type: taskForm.type,
+      due_at: taskForm.due_at || null,
+      notes: taskForm.notes.trim() || null,
+    })
+    toast.push('Task added', 'success')
+    taskOpen.value = false
+    tab.value = 'tasks'
+    await loadTab()
+  } catch (e) {
+    toast.push(errMsg(e, 'Could not add task'), 'error')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function completeTask(id: number) {
+  try {
+    await api.post(`/crm/tasks/${id}/complete`)
+    toast.push('Task completed', 'success')
+    await loadTab()
+  } catch (e) {
+    toast.push(errMsg(e, 'Could not complete task'), 'error')
+  }
+}
+
 async function loadTab() {
   if (!clientId.value) return
   tabLoading.value = true
@@ -399,6 +567,11 @@ async function loadTab() {
         api.get('/vehicles', { params: { client_id: clientId.value } }),
       )
       vehicles.value = Array.isArray(vehicleData) ? vehicleData : (vehicleData.data ?? [])
+    } else if (tab.value === 'tasks') {
+      const data = await unwrapData<Row[] | { data: Row[] }>(
+        api.get('/crm/tasks', { params: { client_id: clientId.value } }),
+      )
+      tasks.value = Array.isArray(data) ? data : (data.data ?? [])
     } else if (tab.value === 'invoices') {
       const data = await unwrapData<Invoice[] | { data: Invoice[] }>(
         api.get('/invoices', { params: { client_id: clientId.value } }),
@@ -516,6 +689,7 @@ onMounted(async () => {
 }
 .client-quick {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 1rem;
 }
