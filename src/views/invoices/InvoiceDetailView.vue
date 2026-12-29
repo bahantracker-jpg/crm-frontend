@@ -132,7 +132,14 @@
           <div v-if="devices.length" class="form-field">
             <label>Devices covered</label>
             <ul class="device-list">
-              <li v-for="d in devices" :key="d.id"><span class="mono">{{ d.imei }}</span> · {{ d.model ?? '—' }}</li>
+              <li v-for="d in devices" :key="d.id">
+                <span class="mono">{{ d.imei }}</span> · {{ d.model ?? '—' }}
+                <StatusBadge
+                  v-if="(d as DeviceTag).invoice_purpose"
+                  :status="(d as DeviceTag).invoice_purpose === 'sale' ? 'sold' : 'active'"
+                  :label="(d as DeviceTag).invoice_purpose === 'sale' ? 'Sold (one-time)' : `Service · ${(d as DeviceTag).invoice_service_months ?? 1} mo`"
+                />
+              </li>
             </ul>
           </div>
           <div v-if="invoice.notes" class="form-field"><label>Notes</label><p>{{ invoice.notes }}</p></div>
@@ -192,6 +199,8 @@ import MoneyText from '@/components/MoneyText.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import type { Device } from '@/types/device'
 import type { InvoiceLineComputed } from '@/types/invoice'
+
+type DeviceTag = Device & { invoice_purpose?: string; invoice_service_months?: number }
 
 const route = useRoute()
 const router = useRouter()
