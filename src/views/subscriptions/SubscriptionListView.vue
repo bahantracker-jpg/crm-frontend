@@ -224,7 +224,6 @@ import MoneyText from '@/components/MoneyText.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { BILLING_INTERVALS, BILL_TIMINGS } from '@/constants/options'
 import type { Product } from '@/types/product'
-import type { Device } from '@/types/device'
 import DevicePicker, { type PickerDevice } from '@/components/DevicePicker.vue'
 import {
   cycleLabel,
