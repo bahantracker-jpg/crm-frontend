@@ -48,13 +48,19 @@
         <option value="card">Card</option>
       </select>
       <input v-model="gateway.transaction_id" placeholder="Transaction ID" required />
-      <input v-model.number="gateway.client_id" type="number" min="1" placeholder="Client ID" required />
+      <select v-model.number="gateway.client_id" required aria-label="Client">
+        <option :value="0" disabled>Select a client…</option>
+        <option v-for="c in clientOptions" :key="c.value" :value="Number(c.value)">{{ c.label }}</option>
+      </select>
       <input v-model.number="gateway.amount" type="number" min="0.01" step="0.01" placeholder="Amount" required />
       <button class="btn btn-primary" type="submit">Capture</button>
     </form>
 
     <form v-else-if="kind === 'rewards'" class="form-row" @submit.prevent="redeemPoints">
-      <input v-model.number="redeem.client_id" type="number" min="1" placeholder="Client ID" required />
+      <select v-model.number="redeem.client_id" required aria-label="Client">
+        <option :value="0" disabled>Select a client…</option>
+        <option v-for="c in clientOptions" :key="c.value" :value="Number(c.value)">{{ c.label }}</option>
+      </select>
       <input v-model.number="redeem.points" type="number" min="1" placeholder="Points" required />
       <input v-model="redeem.reason" placeholder="Reason" />
       <button class="btn btn-primary" type="submit">Redeem</button>
@@ -129,6 +135,7 @@ import { useRoute } from 'vue-router'
 import api, { unwrapData } from '@/api/client'
 import { downloadCsv } from '@/api/download'
 import PageHeader from '@/components/PageHeader.vue'
+import { useClientOptions } from '@/composables/useClientOptions'
 import DataTable, { type DataTableColumn } from '@/components/DataTable.vue'
 import type { Paginated } from '@/types/api'
 
@@ -145,8 +152,9 @@ const trackingTab = ref<'live' | 'platforms' | 'logs'>('live')
 
 const item = ref({ warehouse_id: 1, sku: '', name: '' })
 const movement = ref({ item_id: 1, type: 'purchase', qty: 1, reference: '' })
-const gateway = ref({ gateway: 'bkash', transaction_id: '', client_id: 1, amount: 0 })
-const redeem = ref({ client_id: 1, points: 1, reason: '' })
+const clientOptions = useClientOptions()
+const gateway = ref({ gateway: 'bkash', transaction_id: '', client_id: 0, amount: 0 })
+const redeem = ref({ client_id: 0, points: 1, reason: '' })
 const account = ref({ code: '', name: '', type: 'expense' })
 const platform = ref({ name: '', code: '' })
 const campaign = ref({ name: '', channel: 'sms', audience: 'all', body: '' })

@@ -4,7 +4,7 @@
       <template #actions>
         <button v-if="ticket && ticket.status !== 'closed' && canEdit('support.tickets')" class="btn btn-secondary" type="button" @click="closeTicket">Close ticket</button>
         <button v-if="canDestroy('support.tickets')" class="btn btn-ghost btn-danger" type="button" @click="deleteTicket">Delete</button>
-        <RouterLink class="btn btn-secondary" to="/tickets">Back</RouterLink>
+        <BackButton fallback="/tickets" />
       </template>
     </PageHeader>
 
@@ -164,6 +164,7 @@ import { useTicketsStore } from '@/stores/tickets'
 import { useToastStore } from '@/stores/toast'
 import { usePermissions } from '@/composables/usePermissions'
 import PageHeader from '@/components/PageHeader.vue'
+import BackButton from '@/components/BackButton.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import type { Paginated } from '@/types/api'
 import type { TicketComment } from '@/types/ticket'

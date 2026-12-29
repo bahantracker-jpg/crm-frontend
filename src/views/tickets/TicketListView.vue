@@ -41,58 +41,17 @@
 
     <Teleport to="body">
       <div v-if="modal" class="modal-backdrop" @click.self="modal = false">
-        <form class="modal-panel" @submit.prevent="createTicket">
+        <div class="modal-panel">
           <h2>New ticket</h2>
-          <div class="form-field">
-            <label>Client</label>
-            <select v-model="form.client_id" required>
-              <option value="" disabled>Select a client…</option>
-              <option v-for="c in clientOptions" :key="c.value" :value="Number(c.value)">{{ c.label }}</option>
-            </select>
-          </div>
-          <div class="form-grid">
-            <div class="form-field">
-              <label>Type</label>
-              <select v-model="form.ticket_type_id">
-                <option value="">—</option>
-                <option v-for="t in types" :key="t.id" :value="t.id">{{ t.name }}</option>
-              </select>
-            </div>
-            <div class="form-field">
-              <label>Priority</label>
-              <select v-model="form.priority">
-                <option v-for="p in TICKET_PRIORITIES" :key="p.value" :value="p.value">{{ p.label }}</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-field">
-            <label>Subject</label>
-            <input v-model="form.subject" required maxlength="255" />
-          </div>
-          <div class="form-field">
-            <label>Description</label>
-            <textarea v-model="form.description" rows="3" />
-          </div>
-          <div class="form-field">
-            <label>Assign to</label>
-            <select v-model="form.assigned_to">
-              <option value="">Unassigned</option>
-              <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
-            </select>
-          </div>
-          <p v-if="error" class="alert alert-error">{{ error }}</p>
-          <div class="confirm-actions">
-            <button type="button" class="btn btn-secondary" @click="modal = false">Cancel</button>
-            <button type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? 'Opening…' : 'Open ticket' }}</button>
-          </div>
-        </form>
+          <TicketCreateForm @cancel="modal = false" @created="onCreated" />
+        </div>
       </div>
     </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import api, { unwrapData } from '@/api/client'
 import { downloadCsv } from '@/api/download'
@@ -102,6 +61,7 @@ import { useClientOptions } from '@/composables/useClientOptions'
 import { useToastStore } from '@/stores/toast'
 import { useAuthStore } from '@/stores/auth'
 import PageHeader from '@/components/PageHeader.vue'
+import TicketCreateForm from '@/components/ticket/TicketCreateForm.vue'
 import DataTable, { type DataTableColumn } from '@/components/DataTable.vue'
 import FilterBar, { type FilterField } from '@/components/FilterBar.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
@@ -191,45 +151,14 @@ onMounted(async () => {
 })
 
 const modal = ref(false)
-const saving = ref(false)
-const error = ref('')
-const form = reactive({
-  client_id: '' as number | '',
-  ticket_type_id: '' as number | '',
-  priority: 'normal',
-  subject: '',
-  description: '',
-  assigned_to: '' as number | '',
-})
 
 function openCreate() {
-  Object.assign(form, { client_id: '', ticket_type_id: '', priority: 'normal', subject: '', description: '', assigned_to: '' })
-  error.value = ''
   modal.value = true
 }
 
-async function createTicket() {
-  saving.value = true
-  error.value = ''
-  try {
-    const t = await unwrapData<Ticket>(
-      api.post('/tickets', {
-        client_id: form.client_id,
-        ticket_type_id: form.ticket_type_id || null,
-        priority: form.priority,
-        subject: form.subject,
-        description: form.description || null,
-        assigned_to: form.assigned_to || null,
-      }),
-    )
-    toast.push(`Ticket ${t.number ?? ''} opened`, 'success')
-    modal.value = false
-    router.push(`/tickets/${t.id}`)
-  } catch (e: unknown) {
-    error.value = (e as { response?: { data?: { message?: string } } }).response?.data?.message ?? 'Could not open the ticket'
-  } finally {
-    saving.value = false
-  }
+function onCreated(t: Ticket) {
+  modal.value = false
+  router.push(`/tickets/${t.id}`)
 }
 
 async function remove(row: TRow) {

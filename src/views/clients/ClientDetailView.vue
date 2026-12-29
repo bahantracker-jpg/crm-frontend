@@ -20,7 +20,6 @@
             <span v-if="client.work_phone" class="mono">{{ client.work_phone }}</span>
             <span v-if="client.alt_phone" class="mono">· {{ client.alt_phone }}</span>
             <span v-if="client.email">· {{ client.email }}</span>
-            <span class="client-code">· ID #{{ client.id }}</span>
           </p>
         </div>
       </div>
@@ -45,8 +44,10 @@
     </div>
 
     <div v-if="client" class="client-quick">
-      <RouterLink v-if="canCreate('sales.invoices')" class="btn btn-primary btn-sm" to="/invoices/create">New invoice</RouterLink>
-      <RouterLink v-if="canCreate('sales.payments')" class="btn btn-secondary btn-sm" to="/payments/create">Record payment</RouterLink>
+      <button v-if="canCreate('sales.invoices')" type="button" class="btn btn-primary btn-sm" @click="openPanel('invoice')">New invoice</button>
+      <button v-if="canCreate('sales.payments')" type="button" class="btn btn-secondary btn-sm" @click="openPanel('payment')">Record payment</button>
+      <button v-if="canCreate('sales.subscriptions')" type="button" class="btn btn-secondary btn-sm" @click="openPanel('subscription')">New subscription</button>
+      <button v-if="canCreate('support.tickets')" type="button" class="btn btn-secondary btn-sm" @click="openPanel('ticket')">New ticket</button>
       <button v-if="canCreate('crm.vehicles')" type="button" class="btn btn-secondary btn-sm" @click="openVehicle">Add vehicle</button>
       <button v-if="canCreate('crm.tasks')" type="button" class="btn btn-secondary btn-sm" @click="openTask">Add task</button>
     </div>
@@ -147,6 +148,14 @@
         <template #cell-status="{ value }"><StatusBadge :status="String(value)" /></template>
         <template #actions="{ row }">
           <RouterLink class="btn btn-secondary btn-sm" :to="`/invoices/${(row as Row).id}`">View</RouterLink>
+          <button
+            v-if="canEdit('sales.invoices') && !['paid', 'void'].includes(String((row as Row).status))"
+            type="button"
+            class="btn btn-secondary btn-sm"
+            @click="openPanel('invoice', (row as Row).id)"
+          >
+            Edit
+          </button>
         </template>
       </DataTable>
     </section>
@@ -159,6 +168,10 @@
     </section>
 
     <section v-else-if="tab === 'tickets'" class="card">
+      <div class="sub-tab-head">
+        <p class="sub-tab-help">Support requests raised by or for this client.</p>
+        <button v-if="canCreate('support.tickets')" type="button" class="btn btn-primary btn-sm" @click="openPanel('ticket')">New ticket</button>
+      </div>
       <DataTable :columns="ticketCols" :rows="ticketRows" :loading="tabLoading">
         <template #actions="{ row }">
           <RouterLink class="btn btn-secondary btn-sm" :to="`/tickets/${(row as Row).id}`">Open</RouterLink>
@@ -169,13 +182,9 @@
     <section v-else-if="tab === 'subscriptions'" class="card">
       <div class="sub-tab-head">
         <p class="sub-tab-help">Recurring invoices billed every cycle. Paused months are never billed.</p>
-        <RouterLink
-          v-if="canCreate('sales.subscriptions')"
-          class="btn btn-primary btn-sm"
-          :to="{ path: '/subscriptions', query: { new: '1', client_id: String(clientId) } }"
-        >
+        <button v-if="canCreate('sales.subscriptions')" type="button" class="btn btn-primary btn-sm" @click="openPanel('subscription')">
           New subscription
-        </RouterLink>
+        </button>
       </div>
       <DataTable :columns="subscriptionCols" :rows="subscriptionRows" :loading="tabLoading" empty-text="No subscriptions for this client.">
         <template #cell-product="{ row }">{{ (row as unknown as Subscription).product?.name ?? '—' }}</template>
@@ -201,6 +210,47 @@
         <dd><MoneyText :value="balance?.amount_due" /></dd>
       </dl>
     </section>
+
+    <SidePanel
+      :open="panel !== null"
+      :title="panelTitle"
+      :subtitle="client ? `For ${client.name}` : ''"
+      :wide="panel === 'invoice'"
+      :persistent="panel === 'invoice'"
+      @close="closePanel"
+    >
+      <InvoiceFormView
+        v-if="panel === 'invoice'"
+        embedded
+        :client-id="clientId"
+        :client-name="client?.name"
+        :invoice-id="panelInvoiceId ?? undefined"
+        @saved="onPanelDone('invoices')"
+        @cancel="closePanel"
+      />
+      <PaymentCreateView
+        v-else-if="panel === 'payment'"
+        embedded
+        :client-id="clientId"
+        :client-name="client?.name"
+        @saved="onPanelDone('payments')"
+        @cancel="closePanel"
+      />
+      <SubscriptionCreateForm
+        v-else-if="panel === 'subscription'"
+        :client-id="clientId"
+        :client-name="client?.name"
+        @created="onPanelDone('subscriptions')"
+        @cancel="closePanel"
+      />
+      <TicketCreateForm
+        v-else-if="panel === 'ticket'"
+        :client-id="clientId"
+        :client-name="client?.name"
+        @created="onPanelDone('tickets')"
+        @cancel="closePanel"
+      />
+    </SidePanel>
 
     <Teleport to="body">
       <div v-if="vehicleOpen" class="modal-backdrop" @click.self="vehicleOpen = false">
@@ -275,6 +325,11 @@ import PipelineChip from '@/components/PipelineChip.vue'
 import DataTable, { type DataTableColumn } from '@/components/DataTable.vue'
 import MoneyText from '@/components/MoneyText.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import SidePanel from '@/components/SidePanel.vue'
+import InvoiceFormView from '@/views/invoices/InvoiceFormView.vue'
+import PaymentCreateView from '@/views/payments/PaymentCreateView.vue'
+import SubscriptionCreateForm from '@/components/subscription/SubscriptionCreateForm.vue'
+import TicketCreateForm from '@/components/ticket/TicketCreateForm.vue'
 import type { BillingMode, ClientBalance, Vehicle } from '@/types/client'
 import type { Device } from '@/types/device'
 import type { Invoice } from '@/types/invoice'
@@ -495,6 +550,36 @@ async function completeTask(id: number) {
   }
 }
 
+// ── side panel: every action happens here, on the client's own dashboard ──
+type PanelId = 'invoice' | 'payment' | 'subscription' | 'ticket'
+const panel = ref<PanelId | null>(null)
+const panelInvoiceId = ref<number | null>(null)
+const panelTitle = computed(() => {
+  switch (panel.value) {
+    case 'invoice': return panelInvoiceId.value ? 'Edit invoice' : 'New invoice'
+    case 'payment': return 'Record payment'
+    case 'subscription': return 'New subscription'
+    case 'ticket': return 'New ticket'
+    default: return ''
+  }
+})
+
+function openPanel(id: PanelId, invoiceId: number | null = null) {
+  panelInvoiceId.value = invoiceId
+  panel.value = id
+}
+function closePanel() {
+  panel.value = null
+  panelInvoiceId.value = null
+}
+/** After a save: close, jump to the tab that shows the result, and refresh the numbers up top. */
+async function onPanelDone(target: TabId) {
+  closePanel()
+  const changed = tab.value !== target
+  tab.value = target // the tab watcher loads it when it changed
+  await Promise.all([changed ? Promise.resolve() : loadTab(), store.fetchBalance(clientId.value).then(() => (balance.value = store.balance)).catch(() => {})])
+}
+
 async function loadTab() {
   if (!clientId.value) return
   tabLoading.value = true
@@ -602,9 +687,6 @@ onMounted(async () => {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
-}
-.client-code {
-  color: var(--color-text-muted);
 }
 .client-stats {
   display: flex;

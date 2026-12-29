@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <PageHeader :title="isEdit ? 'Edit invoice' : 'New invoice'" subtitle="Sell devices once, bill service monthly — each tied to its IMEI">
+    <PageHeader v-if="!embedded" :title="isEdit ? 'Edit invoice' : 'New invoice'" subtitle="Sell devices once, bill service monthly — each tied to its IMEI">
       <template #actions>
         <RouterLink class="btn btn-secondary" to="/invoices">Cancel</RouterLink>
       </template>
@@ -11,7 +11,8 @@
         <section class="ib__head card">
           <div class="form-field ib__client">
             <label for="ib-client">Client</label>
-            <select id="ib-client" v-model.number="header.client_id" required :disabled="isEdit">
+            <p v-if="lockedClientId" class="ib__locked">{{ clientName }}</p>
+            <select v-else id="ib-client" v-model.number="header.client_id" required :disabled="isEdit">
               <option :value="0" disabled>Select a client…</option>
               <option v-for="c in clientOptions" :key="c.value" :value="Number(c.value)">{{ c.label }}</option>
             </select>
@@ -97,6 +98,7 @@
           <button type="submit" class="btn btn-primary ib__save" :disabled="saving">
             {{ saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create invoice' }}
           </button>
+          <button v-if="embedded" type="button" class="btn btn-secondary ib__cancel" @click="emit('cancel')">Cancel</button>
         </div>
       </aside>
     </form>
@@ -120,23 +122,38 @@ import type { FeeType, InvoiceLineInput } from '@/types/invoice'
 import type { Paginated } from '@/types/api'
 import type { BuilderLine, LineKind, ProductLite, TagDevice } from '@/types/invoiceBuilder'
 
+const props = defineProps<{
+  /** Client is fixed (opened from the client dashboard). */
+  clientId?: number
+  clientName?: string
+  /** Edit this invoice instead of the route's :id. */
+  invoiceId?: number
+  /** Rendered inside a side panel on the client dashboard. */
+  embedded?: boolean
+}>()
+const emit = defineEmits<{ saved: []; cancel: [] }>()
+
 const route = useRoute()
 const router = useRouter()
 const store = useInvoicesStore()
 const toast = useToastStore()
 const clientOptions = useClientOptions()
 
-const isEdit = computed(() => !!route.params.id)
+// Inside the client dashboard the route's :id is the *client*, so only an explicit invoiceId means edit.
+const editId = computed(() => (props.embedded ? (props.invoiceId ?? null) : route.params.id ? Number(route.params.id) : null))
+const isEdit = computed(() => !!editId.value)
+/** A client chosen on the client dashboard stays fixed; the name is shown instead of a dropdown. */
+const lockedClientId = computed(() => props.clientId || (isEdit.value ? header.client_id : 0) || Number(route.query.client_id) || 0)
 const saving = ref(false)
 const showProblems = ref(false)
 
 const header = reactive({
-  client_id: Number(route.query.client_id) || 0,
+  client_id: props.clientId ?? (Number(route.query.client_id) || 0),
   issue_date: new Date().toISOString().slice(0, 10),
   due_date: '',
 })
 const calcHeader = reactive({ header_discount: 0, fee_type: 'none' as FeeType, fee_amount: 0 })
-const clientName = computed(() => clientOptions.value.find((c) => Number(c.value) === header.client_id)?.label ?? '')
+const clientName = computed(() => props.clientName || (clientOptions.value.find((c) => Number(c.value) === header.client_id)?.label ?? ''))
 
 const clientIdRef = computed(() => header.client_id)
 const { lookup } = useDeviceLookup(clientIdRef)
@@ -253,10 +270,12 @@ async function save() {
     ),
   }
   try {
-    if (isEdit.value) await store.update(Number(route.params.id), payload)
+    if (editId.value) await store.update(editId.value, payload)
     else await store.create(payload)
     toast.push('Invoice saved', 'success')
-    router.push('/invoices')
+    if (props.embedded) emit('saved')
+    // Started from a client's page? Go back there.
+    else router.push(route.query.client_id ? `/clients/${route.query.client_id}` : '/invoices')
   } catch (e: unknown) {
     const err = e as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } }
     const first = err.response?.data?.errors ? Object.values(err.response.data.errors)[0]?.[0] : undefined
@@ -273,7 +292,7 @@ type SavedItem = { id?: number; product_id?: number | null; description: string;
 onMounted(async () => {
   void loadProducts()
   if (!isEdit.value) return
-  await store.fetchOne(Number(route.params.id))
+  await store.fetchOne(editId.value!)
   const inv = store.current
   if (!inv) return
   header.client_id = inv.client_id
@@ -336,6 +355,17 @@ onMounted(async () => {
 }
 .ib__head .form-field {
   margin: 0;
+}
+.ib__locked {
+  margin: 0;
+  padding: 0.55rem 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.ib__cancel {
+  width: 100%;
+  margin-top: 0.5rem;
 }
 .ib__lines {
   display: flex;

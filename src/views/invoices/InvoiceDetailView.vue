@@ -48,7 +48,7 @@
         >
           Delete
         </button>
-        <RouterLink class="btn btn-secondary" to="/invoices">Back</RouterLink>
+        <BackButton fallback="/invoices" />
       </template>
     </PageHeader>
 
@@ -193,6 +193,7 @@ import { useInvoicesStore } from '@/stores/invoices'
 import { usePermissions } from '@/composables/usePermissions'
 import { useToastStore } from '@/stores/toast'
 import PageHeader from '@/components/PageHeader.vue'
+import BackButton from '@/components/BackButton.vue'
 import SendDocumentModal from '@/components/SendDocumentModal.vue'
 import DeliveryHistory from '@/components/DeliveryHistory.vue'
 import MoneyText from '@/components/MoneyText.vue'

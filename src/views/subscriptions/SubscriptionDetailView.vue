@@ -12,7 +12,7 @@
           <button v-if="sub.status === 'paused'" type="button" class="btn btn-secondary" :disabled="busy" @click="openResume">Resume</button>
           <button v-if="sub.status !== 'cancelled'" type="button" class="btn btn-ghost btn-danger" :disabled="busy" @click="cancelOpen = true">Cancel</button>
         </template>
-        <RouterLink class="btn btn-secondary" to="/subscriptions">Back</RouterLink>
+        <BackButton fallback="/subscriptions" />
       </template>
     </PageHeader>
 
@@ -256,6 +256,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import api, { unwrapData } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
+import BackButton from '@/components/BackButton.vue'
 import MoneyText from '@/components/MoneyText.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import SubscriptionBillingTree from '@/components/SubscriptionBillingTree.vue'

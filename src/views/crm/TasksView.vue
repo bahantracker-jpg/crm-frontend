@@ -25,7 +25,12 @@
     <dialog v-if="showForm" class="modal" open @click.self="showForm = false">
       <form class="card modal-body" @submit.prevent="create">
         <h3>New task</h3>
-        <label>Client ID <input v-model.number="form.client_id" type="number" required /></label>
+        <label>Client
+          <select v-model.number="form.client_id" required>
+            <option :value="0" disabled>Select a client…</option>
+            <option v-for="c in clientOptions" :key="c.value" :value="Number(c.value)">{{ c.label }}</option>
+          </select>
+        </label>
         <label>Title <input v-model="form.title" required /></label>
         <label>Type
           <select v-model="form.type">
@@ -51,6 +56,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import api, { unwrapData } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
+import { useClientOptions } from '@/composables/useClientOptions'
 import DataTable, { type DataTableColumn } from '@/components/DataTable.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import type { Paginated } from '@/types/api'
@@ -64,6 +70,7 @@ type TaskRow = {
   client?: { name: string }
 } & Record<string, unknown>
 
+const clientOptions = useClientOptions()
 const list = ref<TaskRow[]>([])
 const loading = ref(true)
 const showForm = ref(false)

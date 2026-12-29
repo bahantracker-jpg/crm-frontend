@@ -2,7 +2,7 @@
   <div class="page">
     <PageHeader :title="`Device ${d?.imei ?? ''}`" :subtitle="d ? `${d.model ?? 'GPS device'}${d.client ? ' · ' + d.client.name : ''}` : 'Device'">
       <template #actions>
-        <RouterLink class="btn btn-secondary" to="/devices">Back</RouterLink>
+        <BackButton fallback="/devices" />
       </template>
     </PageHeader>
 
@@ -229,7 +229,7 @@
             </p>
             <div class="form-field">
               <label>Client *</label>
-              <select v-model="form.client_id" required @change="loadVehicles">
+              <select v-model="form.client_id" required @change="onClientPicked">
                 <option value="" disabled>Select a client…</option>
                 <option v-for="c in clientOptions" :key="c.value" :value="c.value">{{ c.label }}</option>
               </select>
@@ -240,11 +240,14 @@
                 <option value="">— None —</option>
                 <option v-for="v in vehicles" :key="v.id" :value="String(v.id)">{{ vehicleLabel(v) }}</option>
               </select>
-              <input v-else v-model="form.vehicle_id" type="number" min="1" placeholder="Vehicle ID" />
+              <p v-else class="muted">{{ form.client_id ? 'This client has no vehicles yet — add one from the client page.' : 'Select a client first.' }}</p>
             </div>
             <div v-if="action === 'sell'" class="form-field">
-              <label>Sale invoice ID (optional)</label>
-              <input v-model="form.invoice_id" type="number" min="1" />
+              <label>Sale invoice (optional)</label>
+              <select v-model="form.invoice_id" :disabled="!form.client_id">
+                <option value="">— None —</option>
+                <option v-for="i in saleInvoices" :key="i.id" :value="String(i.id)">{{ i.invoice_number ?? '#' + i.id }} · {{ i.issue_date }}</option>
+              </select>
             </div>
           </template>
 
@@ -301,6 +304,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import api, { unwrapData } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
+import BackButton from '@/components/BackButton.vue'
 import MoneyText from '@/components/MoneyText.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { usePermissions } from '@/composables/usePermissions'
@@ -441,6 +445,25 @@ watch(simSearch, () => {
 
 // ── vehicles for the chosen client ──
 const vehicles = ref<VehicleLite[]>([])
+type SaleInvoice = { id: number; invoice_number?: string | null; issue_date?: string | null }
+const saleInvoices = ref<SaleInvoice[]>([])
+async function loadSaleInvoices() {
+  saleInvoices.value = []
+  form.invoice_id = ''
+  if (!form.client_id || action.value !== 'sell') return
+  try {
+    const res = await api.get<{ data: SaleInvoice[] | { data: SaleInvoice[] } }>('/invoices', { params: { client_id: form.client_id, per_page: 50 } })
+    const data = res.data.data
+    saleInvoices.value = Array.isArray(data) ? data : (data.data ?? [])
+  } catch {
+    saleInvoices.value = []
+  }
+}
+function onClientPicked() {
+  void loadVehicles()
+  void loadSaleInvoices()
+}
+
 async function loadVehicles() {
   vehicles.value = []
   if (!form.client_id) return
