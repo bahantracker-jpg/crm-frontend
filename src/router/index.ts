@@ -211,7 +211,7 @@ const router = createRouter({
           path: 'rewards',
           name: 'rewards',
           component: () => import('@/views/modules/ModuleView.vue'),
-          meta: { permission: 'rewards.points', module: 'rewards', title: 'Reward points', subtitle: '1 point per 100 collected' },
+          meta: { permission: 'rewards.points', module: 'rewards', title: 'Reward points', subtitle: 'Earned on every payment. Set the rate in Configuration.' },
         },
         {
           path: 'reports',
@@ -234,8 +234,8 @@ const router = createRouter({
         {
           path: 'settings/company',
           name: 'company-settings',
-          component: () => import('@/views/modules/ModuleView.vue'),
-          meta: { permission: 'core.settings', module: 'company', title: 'Company', subtitle: 'Core settings' },
+          component: () => import('@/views/settings/CompanySettingsView.vue'),
+          meta: { permission: 'core.settings' },
         },
         {
           path: 'tickets',

@@ -28,14 +28,23 @@
           :disabled="busy"
           @click="sendInvoice"
         >
-          Mark sent
+          Issue invoice
         </button>
         <button
-          v-if="canEdit('sales.invoices') && invoice && invoice.status !== 'void' && invoice.status !== 'paid'"
+          v-if="hasPermission('sales.payments.correct') && invoice?.payments?.length && invoice.status !== 'void'"
+          type="button"
+          class="btn btn-secondary"
+          :disabled="busy"
+          @click="correcting = true"
+        >
+          Make unpaid
+        </button>
+        <button
+          v-if="hasPermission('sales.invoices.void') && invoice && invoice.status !== 'void'"
           type="button"
           class="btn btn-danger"
           :disabled="busy"
-          @click="voidInvoice"
+          @click="voiding = true"
         >
           Void
         </button>
@@ -72,7 +81,7 @@
         </div>
         <div class="card kpi-card">
           <p class="kpi-label">Status</p>
-          <p style="margin-top: 0.35rem"><StatusBadge :status="invoice.status" /></p>
+          <p style="margin-top: 0.35rem"><InvoiceStatusBadge :status="invoice.status" /></p>
         </div>
       </div>
 
@@ -170,6 +179,9 @@
       <DeliveryHistory kind="invoice" :id="invoice.id" :refresh-key="sentKey" style="margin-top: 1.25rem" />
     </template>
 
+    <VoidInvoiceModal v-if="voiding && invoice" :invoice="invoice" :paid="paidAmount" @close="voiding = false" @done="onCorrected('Invoice voided')" />
+    <CorrectPaymentModal v-if="correcting && invoice" :invoice="invoice" @close="correcting = false" @done="onCorrected('Invoice is unpaid again')" />
+
     <SendDocumentModal
       :open="sendOpen"
       kind="invoice"
@@ -197,6 +209,9 @@ import BackButton from '@/components/BackButton.vue'
 import SendDocumentModal from '@/components/SendDocumentModal.vue'
 import DeliveryHistory from '@/components/DeliveryHistory.vue'
 import MoneyText from '@/components/MoneyText.vue'
+import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue'
+import VoidInvoiceModal from '@/components/invoice/VoidInvoiceModal.vue'
+import CorrectPaymentModal from '@/components/invoice/CorrectPaymentModal.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import type { Device } from '@/types/device'
 import type { InvoiceLineComputed } from '@/types/invoice'
@@ -207,10 +222,12 @@ const route = useRoute()
 const router = useRouter()
 const store = useInvoicesStore()
 const toast = useToastStore()
-const { canEdit, canDestroy } = usePermissions()
+const { canEdit, canDestroy, hasPermission } = usePermissions()
 
 const loading = ref(true)
 const busy = ref(false)
+const voiding = ref(false)
+const correcting = ref(false)
 const invoiceId = computed(() => Number(route.params.id))
 const invoice = computed(() => store.current)
 const sendOpen = ref(false)
@@ -228,7 +245,7 @@ const devices = computed<Device[]>(
   () => ((invoice.value as unknown as { devices?: Device[] })?.devices) ?? [],
 )
 const paidAmount = computed(() =>
-  invoice.value ? Math.max(0, invoice.value.invoice_total - invoice.value.amount_due) : 0,
+  invoice.value && invoice.value.status !== 'void' ? Math.max(0, invoice.value.invoice_total - invoice.value.amount_due) : 0,
 )
 
 /** Paid and void invoices are locked; everything else can still be corrected. */
@@ -249,10 +266,10 @@ async function sendInvoice() {
   busy.value = true
   try {
     await api.post(`/invoices/${invoiceId.value}/send`)
-    toast.push('Invoice marked sent', 'success')
+    toast.push('Invoice issued', 'success')
     await load()
   } catch {
-    toast.push('Could not send invoice', 'error')
+    toast.push('Could not issue invoice', 'error')
   } finally {
     busy.value = false
   }
@@ -274,17 +291,11 @@ async function deleteInvoice() {
   }
 }
 
-async function voidInvoice() {
-  busy.value = true
-  try {
-    await api.post(`/invoices/${invoiceId.value}/void`)
-    toast.push('Invoice voided', 'success')
-    await load()
-  } catch {
-    toast.push('Could not void invoice', 'error')
-  } finally {
-    busy.value = false
-  }
+async function onCorrected(message: string) {
+  voiding.value = false
+  correcting.value = false
+  toast.push(message, 'success')
+  await load()
 }
 
 async function downloadPdf() {

@@ -43,4 +43,12 @@ export async function unwrapData<T>(promise: Promise<AxiosResponse<ApiEnvelope<T
   return data.data
 }
 
+/** First useful message from an API error (validation errors win over the generic message). */
+export function errorMessage(e: unknown, fallback: string): string {
+  if (!axios.isAxiosError(e)) return fallback
+  if (e.response?.status === 403) return 'You do not have permission to do this. Ask an admin.'
+  const body = e.response?.data as { message?: string; errors?: Record<string, string[]> | null } | undefined
+  return Object.values(body?.errors ?? {})[0]?.[0] ?? body?.message ?? fallback
+}
+
 export default api

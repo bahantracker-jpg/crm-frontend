@@ -87,7 +87,7 @@ export function useNavSections() {
           { to: '/settings/users', label: 'Users', icon: 'users', permission: 'settings.users' },
           { to: '/settings/roles', label: 'Roles', icon: 'roles', permission: 'settings.roles' },
           { to: '/api-keys', label: 'API keys', icon: 'api', permission: 'api.keys' },
-          { to: '/settings/company', label: 'Company', icon: 'company', permission: 'core.settings' },
+          { to: '/settings/company', label: 'Configuration', icon: 'company', permission: 'core.settings' },
         ],
       },
     ]

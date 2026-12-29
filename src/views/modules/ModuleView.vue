@@ -94,12 +94,6 @@
       <button class="btn btn-primary" type="submit">Create key</button>
     </form>
 
-    <form v-else-if="kind === 'company'" class="form-row" @submit.prevent="saveSetting">
-      <input v-model="setting.key" placeholder="Key" required />
-      <input v-model="setting.value" placeholder="Value" />
-      <button class="btn btn-primary" type="submit">Save</button>
-    </form>
-
     <p v-if="exportKey" class="form-row">
       <button type="button" class="btn btn-secondary" @click="exportCurrent">Export CSV</button>
     </p>
@@ -160,7 +154,6 @@ const platform = ref({ name: '', code: '' })
 const campaign = ref({ name: '', channel: 'sms', audience: 'all', body: '' })
 const article = ref({ category: '', title: '', body: '' })
 const keyName = ref('')
-const setting = ref({ key: '', value: '' })
 
 const columns = computed<DataTableColumn[]>(() => {
   const map: Record<string, DataTableColumn[]> = {
@@ -177,7 +170,6 @@ const columns = computed<DataTableColumn[]>(() => {
     rewards: [{ key: 'client_id', label: 'Client' }, { key: 'direction', label: 'Direction' }, { key: 'points', label: 'Points' }, { key: 'reason', label: 'Reason' }],
     knowledge: [{ key: 'title', label: 'Article' }, { key: 'category_name', label: 'Category' }],
     'api-keys': [{ key: 'name', label: 'Name' }, { key: 'token_prefix', label: 'Prefix' }],
-    company: [{ key: 'key', label: 'Key' }, { key: 'value', label: 'Value' }],
   }
   return map[kind.value] ?? []
 })
@@ -210,7 +202,6 @@ async function load() {
       rewards: '/rewards',
       knowledge: '/knowledge',
       'api-keys': '/api-keys',
-      company: '/settings/company',
     }[kind.value]
     if (!path) return
     const data = await unwrapData<unknown>(api.get(path))
@@ -290,11 +281,6 @@ async function addKey() {
   const data = await unwrapData<{ token: string }>(api.post('/api-keys', { name: keyName.value }))
   tokenOnce.value = data.token
   keyName.value = ''
-  await load()
-}
-async function saveSetting() {
-  await api.post('/settings/company', setting.value)
-  setting.value = { key: '', value: '' }
   await load()
 }
 async function sendCampaign(row: Record<string, unknown>) {

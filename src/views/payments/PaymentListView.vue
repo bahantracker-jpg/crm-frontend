@@ -27,7 +27,7 @@
           Approve
         </button>
         <button
-          v-if="canDestroy('sales.payments') && (row as PayRow).status === 'approved'"
+          v-if="hasPermission('sales.payments.correct') && (row as PayRow).status === 'approved'"
           type="button"
           class="btn btn-danger btn-sm"
           @click="voidPay((row as PayRow).id)"
@@ -56,13 +56,14 @@ import DataTable, { type DataTableColumn } from '@/components/DataTable.vue'
 import MoneyText from '@/components/MoneyText.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import type { Payment } from '@/types/payment'
+import { errorMessage } from '@/api/client'
 import { downloadCsv } from '@/api/download'
 
 type PayRow = Payment & Record<string, unknown>
 
 const store = usePaymentsStore()
 const toast = useToastStore()
-const { canCreate, canEdit, canDestroy, canAccessModule } = usePermissions()
+const { canCreate, canEdit, hasPermission, canAccessModule } = usePermissions()
 
 const clientOptions = useClientOptions()
 const q = useListQuery<Payment>('/payments', {
@@ -128,12 +129,14 @@ async function approve(id: number) {
 }
 
 async function voidPay(id: number) {
+  const reason = prompt('Void this payment? Invoices it paid become unpaid again.\n\nReason:')?.trim()
+  if (!reason) return
   try {
-    await store.voidPayment(id)
+    await store.voidPayment(id, reason)
     toast.push('Payment voided', 'success')
     await q.load()
-  } catch {
-    toast.push('Void failed', 'error')
+  } catch (e) {
+    toast.push(errorMessage(e, 'Void failed'), 'error')
   }
 }
 </script>

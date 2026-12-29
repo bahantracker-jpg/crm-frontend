@@ -26,8 +26,8 @@ export const usePaymentsStore = defineStore('payments', () => {
     return unwrapData<Payment>(api.post(`/payments/${id}/approve`))
   }
 
-  async function voidPayment(id: number) {
-    return unwrapData<Payment>(api.post(`/payments/${id}/void`))
+  async function voidPayment(id: number, reason: string) {
+    return unwrapData<Payment>(api.post(`/payments/${id}/void`, { reason }))
   }
 
   return { list, loading, fetchList, create, approve, voidPayment }

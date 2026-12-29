@@ -145,7 +145,7 @@
     <section v-else-if="tab === 'invoices'" class="card">
       <DataTable :columns="invoiceCols" :rows="invoiceRows" :loading="tabLoading">
         <template #cell-amount_due="{ value }"><MoneyText :value="value as number" /></template>
-        <template #cell-status="{ value }"><StatusBadge :status="String(value)" /></template>
+        <template #cell-status="{ value }"><InvoiceStatusBadge :status="String(value)" /></template>
         <template #actions="{ row }">
           <RouterLink class="btn btn-secondary btn-sm" :to="`/invoices/${(row as Row).id}`">View</RouterLink>
           <button
@@ -324,6 +324,7 @@ import { clientForm } from '@/composables/useClientForm'
 import PipelineChip from '@/components/PipelineChip.vue'
 import DataTable, { type DataTableColumn } from '@/components/DataTable.vue'
 import MoneyText from '@/components/MoneyText.vue'
+import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import SidePanel from '@/components/SidePanel.vue'
 import InvoiceFormView from '@/views/invoices/InvoiceFormView.vue'

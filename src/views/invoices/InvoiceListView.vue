@@ -24,7 +24,7 @@
       <template #cell-client.name="{ row }">{{ (row as InvoiceRow).client?.name ?? '—' }}</template>
       <template #cell-invoice_total="{ value }"><MoneyText :value="value as number" /></template>
       <template #cell-amount_due="{ value }"><MoneyText :value="value as number" /></template>
-      <template #cell-status="{ value }"><StatusBadge :status="String(value)" /></template>
+      <template #cell-status="{ value }"><InvoiceStatusBadge :status="String(value)" /></template>
       <template #actions="{ row }">
         <button
           v-if="canEdit('sales.invoices') && !['void', 'rejected', 'expired'].includes(String((row as InvoiceRow).status))"
@@ -83,7 +83,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import SendDocumentModal from '@/components/SendDocumentModal.vue'
 import DataTable, { type DataTableColumn } from '@/components/DataTable.vue'
 import MoneyText from '@/components/MoneyText.vue'
-import StatusBadge from '@/components/StatusBadge.vue'
+import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue'
 import type { Invoice } from '@/types/invoice'
 import { downloadCsv, downloadFile } from '@/api/download'
 

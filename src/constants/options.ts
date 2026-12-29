@@ -14,7 +14,15 @@ export const BALANCE_STATES: FilterOption[] = [
   { value: 'credit', label: 'Has credit' },
   { value: 'zero', label: 'Settled' },
 ]
-export const INVOICE_STATUSES = opts(['draft', 'sent', 'partial', 'paid', 'void'])
+/** `sent` is the stored value for an issued invoice nobody has paid yet. */
+export const INVOICE_STATUS_LABELS: Record<string, string> = {
+  draft: 'Draft',
+  sent: 'Unpaid',
+  partial: 'Partially paid',
+  paid: 'Paid',
+  void: 'Void',
+}
+export const INVOICE_STATUSES: FilterOption[] = Object.entries(INVOICE_STATUS_LABELS).map(([value, label]) => ({ value, label }))
 export const PAYMENT_STATES: FilterOption[] = [
   { value: 'unpaid', label: 'Unpaid' },
   { value: 'partial', label: 'Partially paid' },

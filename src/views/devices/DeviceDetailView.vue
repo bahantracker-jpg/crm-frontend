@@ -164,7 +164,7 @@
                 <tr v-for="inv in d.invoices ?? []" :key="inv.id">
                   <td><RouterLink class="doc-link" :to="`/invoices/${inv.id}`">{{ inv.invoice_number }}</RouterLink></td>
                   <td>{{ inv.service_months }}</td>
-                  <td><StatusBadge :status="inv.status" /></td>
+                  <td><InvoiceStatusBadge :status="inv.status" /></td>
                   <td class="align-right"><MoneyText :value="inv.invoice_total" /></td>
                 </tr>
                 <tr v-if="!(d.invoices ?? []).length"><td colspan="4" class="table-empty">No invoices.</td></tr>
@@ -306,6 +306,7 @@ import api, { unwrapData } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import BackButton from '@/components/BackButton.vue'
 import MoneyText from '@/components/MoneyText.vue'
+import InvoiceStatusBadge from '@/components/InvoiceStatusBadge.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { usePermissions } from '@/composables/usePermissions'
 import { useClientOptions } from '@/composables/useClientOptions'

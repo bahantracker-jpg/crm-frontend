@@ -34,6 +34,16 @@ export interface Invoice {
   fee_total: number
   invoice_total: number
   amount_due: number
+  /** Payments applied to this invoice (detail endpoint only). */
+  payments?: {
+    payment_id: number
+    applied: number
+    amount: number
+    payment_method?: string | null
+    reference?: string | null
+    paid_on?: string | null
+    other_invoices: string[]
+  }[]
   notes?: string | null
   auto_paid_from_balance?: boolean
   quotation_id?: number | null
